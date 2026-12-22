@@ -54,6 +54,8 @@ export default function BookPage() {
   const [submittingOption, setSubmittingOption] = useState<PaymentOption | null>(null);
   const [submitMessage, setSubmitMessage] = useState<{ kind: "success" | "error"; text: string } | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [serviceState, setServiceState] = useState<"ready" | "loading" | "error">("ready");
+  const [retry, setRetry] = useState(0);
   const [serviceOptions, setServiceOptions] = useState<ServiceOption[]>([]);
   const [serviceSearch, setServiceSearch] = useState("");
   const [directPaymentDetails, setDirectPaymentDetails] = useState<{
@@ -110,16 +112,19 @@ export default function BookPage() {
         return;
       }
 
+      setServiceOptions([]);
+      setServiceState("loading");
       try {
         const params = new URLSearchParams({ view: "services", storeId: selectedBranch.storeId, branch: selectedBranch.value });
         const response = await fetch(`/api/bookings/integration?${params.toString()}`, { cache: "no-store" });
         const payload = (await response.json()) as { services?: ServiceOption[] };
-        if (!response.ok) throw new Error("Unable to load services.");
+        if (!response.ok || !Array.isArray(payload.services)) throw new Error("Unable to load services.");
 
         if (!cancelled) {
           const nextServices = Array.isArray(payload.services) ? payload.services : [];
           const nextServiceIds = new Set(nextServices.map((service) => service.id));
           setServiceOptions(nextServices);
+          setServiceState("ready");
           setFormData((prev) => ({
             ...prev,
             selectedServiceIds: prev.selectedServiceIds.filter((serviceId) => nextServiceIds.has(serviceId)),
@@ -127,6 +132,7 @@ export default function BookPage() {
         }
       } catch {
         if (!cancelled) {
+          setServiceState("error");
           setServiceOptions([]);
           setFormData((prev) => ({ ...prev, selectedServiceIds: [] }));
         }
@@ -137,7 +143,7 @@ export default function BookPage() {
     return () => {
       cancelled = true;
     };
-  }, [selectedBranch]);
+  }, [selectedBranch, retry]);
 
   const validationErrors = useMemo(() => {
     const errors: Record<string, string> = {};
@@ -339,8 +345,15 @@ export default function BookPage() {
               <p className="mt-1 text-xs text-neutral-500">Select one, two, or more services for the same appointment.</p>
               {!formData.branch ? (
                 <p className="mt-4 rounded-2xl border border-neutral-200 bg-white px-4 py-3 text-sm text-neutral-600">Choose a branch first to load available services.</p>
+              ) : serviceState === "loading" ? (
+                <p role="status">Loading services…</p>
+              ) : serviceState === "error" ? (
+                <p role="alert" className="mt-4 text-sm">
+                  We couldn’t load this branch’s services.{" "}
+                  <button type="button" className="underline" onClick={() => setRetry(n => n + 1)}>Try again</button>
+                </p>
               ) : serviceOptions.length === 0 ? (
-                <p className="mt-4 rounded-2xl border border-neutral-200 bg-white px-4 py-3 text-sm text-neutral-600">No services loaded for this branch yet. Try another branch or refresh.</p>
+                <p className="mt-4 rounded-2xl border border-neutral-200 bg-white px-4 py-3 text-sm text-neutral-600">No services are currently listed for this branch.</p>
               ) : (
                 <>
                   <label className="mt-4 block text-sm font-semibold text-neutral-700">

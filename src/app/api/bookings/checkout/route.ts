@@ -1,16 +1,11 @@
 import { NextResponse } from "next/server";
-import { getProducts } from "@/lib/crm";
+import { BOOKING_BRANCHES, getBookingServices } from "@/lib/bookingServices";
 
 const SEDIFEX_BASE_URL = process.env.SEDIFEX_INTEGRATION_API_BASE_URL || "https://us-central1-sedifex-web.cloudfunctions.net";
 const SEDIFEX_STORE_ID = process.env.SEDIFEX_BOOKING_TARGET_STORE_ID || process.env.NEXT_PUBLIC_SEDIFEX_STORE_ID || "37mJqg20MjOriggaIaOOuahDsgj1";
 const CHECKOUT_CREATE_URL = process.env.SEDIFEX_INTEGRATION_CHECKOUT_CREATE_URL || `${SEDIFEX_BASE_URL.replace(/\/$/, "")}/integrationCheckoutCreate`;
 const BOOKINGS_URL = process.env.SEDIFEX_INTEGRATION_BOOKINGS_URL || `${SEDIFEX_BASE_URL.replace(/\/$/, "")}/v1IntegrationBookings`;
 const DIRECT_PAYMENT_MINIMUM_DEPOSIT = 50;
-const BOOKING_BRANCHES = [
-  { name: "Glittering Med Spa Main", storeId: "37mJqg20MjOriggaIaOOuahDsgj1" },
-  { name: "Glittering Spa Annex", storeId: "2EeDEIDS1FO814KVfaaUVdv66bM2" },
-  { name: "Glittering Spa Spintex", storeId: "kT9QTWUkACMby6OwI2RO1bxG0WL2" },
-] as const;
 const BRANCH_STORE_IDS = new Set<string>(BOOKING_BRANCHES.map((branch) => branch.storeId));
 const BRANCH_STORE_ID_BY_NAME = new Map<string, string>(BOOKING_BRANCHES.map((branch) => [branch.name.toLowerCase(), branch.storeId]));
 
@@ -132,7 +127,7 @@ function resolveBranchStoreId(body: CheckoutBody) {
 
 async function loadAuthoritativeServices(serviceIds: string[], branchStoreId: string) {
   const requestedIds = new Set(serviceIds);
-  const products = await getProducts();
+  const products = await getBookingServices(branchStoreId);
   const servicesById = new Map<string, { id: string; name: string; price: number }>();
 
   for (const product of products) {
