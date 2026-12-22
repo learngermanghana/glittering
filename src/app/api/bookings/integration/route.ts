@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getProducts } from "@/lib/crm";
+import { BOOKING_BRANCHES, getBookingServices } from "@/lib/bookingServices";
 
 const SEDIFEX_BASE_URL = process.env.SEDIFEX_INTEGRATION_BASE_URL ?? "https://us-central1-sedifex-web.cloudfunctions.net";
 const GLITTERING_MAIN_BOOKING_STORE_ID = "37mJqg20MjOriggaIaOOuahDsgj1";
@@ -111,11 +111,6 @@ type ServiceResolutionContext = {
   storeId?: string;
 };
 
-const BOOKING_BRANCHES = [
-  { name: "Glittering Med Spa Main", storeId: "37mJqg20MjOriggaIaOOuahDsgj1" },
-  { name: "Glittering Spa Annex", storeId: "2EeDEIDS1FO814KVfaaUVdv66bM2" },
-  { name: "Glittering Spa Spintex", storeId: "kT9QTWUkACMby6OwI2RO1bxG0WL2" },
-] as const;
 
 type BookingBranch = (typeof BOOKING_BRANCHES)[number];
 
@@ -305,8 +300,8 @@ function resolveBranchStoreContext(input: { branchLocationName?: string; branchL
   return null;
 }
 
-async function loadAvailableServices(storeId = SEDIFEX_STORE_ID) {
-  const products = await getProducts();
+async function loadAvailableServices(storeId = SEDIFEX_STORE_ID, displayOnly = false) {
+  const products = await getBookingServices(storeId, displayOnly);
   const serviceMap = new Map<string, AvailableService>();
   const normalizedStoreId = storeId.trim();
 
@@ -604,7 +599,7 @@ export async function GET(request: Request) {
         branchLocationId: requestedStoreId,
       });
       const activeStoreId = branchContext?.storeId ?? requestedStoreId ?? SEDIFEX_STORE_ID;
-      const services = await loadAvailableServices(activeStoreId);
+      const services = await loadAvailableServices(activeStoreId, true);
       return NextResponse.json({
         services,
         storeId: activeStoreId,
