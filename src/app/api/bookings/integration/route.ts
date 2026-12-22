@@ -300,8 +300,8 @@ function resolveBranchStoreContext(input: { branchLocationName?: string; branchL
   return null;
 }
 
-async function loadAvailableServices(storeId = SEDIFEX_STORE_ID) {
-  const products = await getBookingServices(storeId);
+async function loadAvailableServices(storeId = SEDIFEX_STORE_ID, displayOnly = false) {
+  const products = await getBookingServices(storeId, displayOnly);
   const serviceMap = new Map<string, AvailableService>();
   const normalizedStoreId = storeId.trim();
 
@@ -599,7 +599,7 @@ export async function GET(request: Request) {
         branchLocationId: requestedStoreId,
       });
       const activeStoreId = branchContext?.storeId ?? requestedStoreId ?? SEDIFEX_STORE_ID;
-      const services = await loadAvailableServices(activeStoreId);
+      const services = await loadAvailableServices(activeStoreId, true);
       return NextResponse.json({
         services,
         storeId: activeStoreId,

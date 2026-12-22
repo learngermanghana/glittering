@@ -7,7 +7,7 @@ export const BOOKING_BRANCHES = [
   { name: "Glittering Spa Spintex", storeId: "kT9QTWUkACMby6OwI2RO1bxG0WL2" },
 ] as const;
 
-export async function getBookingServices(storeId: string): Promise<Product[]> {
+export async function getBookingServices(storeId: string, displayOnly = false): Promise<Product[]> {
   if (!BOOKING_BRANCHES.some(branch => branch.storeId === storeId)) {
     throw new Error("Choose a valid booking branch.");
   }
@@ -19,11 +19,26 @@ export async function getBookingServices(storeId: string): Promise<Product[]> {
   try {
     const items = await queryFirestoreCollectionByStoreId<Product>("products", storeId);
     return items.filter(matches);
-  } catch {
-    console.warn("Booking catalogue Firestore read failed, trying Sedifex", { storeId });
+  } catch (error) {
+    const status = error instanceof Error ? error.message.match(/: (\d{3})$/)?.[1] : undefined;
+    console.warn("Booking catalogue Firestore read failed", { storeId, status });
   }
 
-  const key = process.env.SEDIFEX_INTEGRATION_API_KEY?.trim();
+  // A published listing is suitable for display only. Checkout rechecks the source price.
+  if (displayOnly) {
+    try {
+      const listings = await queryFirestoreCollectionByStoreId<Product & { sourceProductId?: string }>("publicServices", storeId);
+      const services = listings.filter(matches).map(item => ({
+        ...item, id: item.sourceProductId?.trim() || item.id,
+      }));
+      if (services.length) return services;
+    } catch {
+      console.warn("Published services unavailable", { storeId });
+    }
+  }
+
+  const key = (process.env.SEDIFEX_BOOKING_API_KEY || process.env.SEDIFEX_CHECKOUT_API_KEY ||
+    process.env.SEDIFEX_INTEGRATION_API_KEY)?.trim();
   const base = process.env.SEDIFEX_INTEGRATION_BASE_URL || process.env.SEDIFEX_INTEGRATION_API_BASE_URL ||
     "https://us-central1-sedifex-web.cloudfunctions.net";
   const unavailable = "Unable to load services for this branch. Please try again.";
